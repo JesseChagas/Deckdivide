@@ -36,7 +36,7 @@ O link contém uma cópia do deck. Mudanças posteriores no deck original não a
 
 O Deckdivide está em desenvolvimento para Android. Informações sobre acesso à versão atual e futuras formas de distribuição serão divulgadas pelos [canais de Jessé Chagas](https://linktr.ee/Jessechagasdev).
 
-As capturas reais do aplicativo serão adicionadas à página futuramente.
+A página inclui capturas reais do aplicativo e versões em [português](index.html) e [inglês](en.html). As imagens mostram a interface em português.
 
 ## Conta e backup
 
@@ -58,5 +58,3 @@ Desenvolvido por **Jessé Chagas**.
 [Conheça os projetos e canais do desenvolvedor](https://linktr.ee/Jessechagasdev)
 
 © 2026 Jessé Chagas. Todos os direitos reservados. Este repositório não concede uma licença de código aberto ao aplicativo Android. A fonte Montserrat mantém sua licença própria, incluída em `assets/OFL-Montserrat.txt`.
-
----

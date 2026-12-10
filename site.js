@@ -59,7 +59,7 @@ async function decode(payload) {
       throw Error('invalid');
     }
   }
-  return { ...data, appPayload: raw.v === 2 ? await legacyPayload(data, payload) : payload };
+  return { ...data, appPayload: raw.v === 1 ? payload : await legacyPayload(data, payload) };
 }
 
 async function legacyPayload(data, fallback) {

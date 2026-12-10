@@ -1,6 +1,9 @@
+import { readDeckBinary, writeDeckBinary } from './deck-link-binary.mjs';
+
 const MAX_TEXT = 200000;
 export const MAX_LINK_PAYLOAD = 119950;
 export const DECK_DICTIONARY = 'deck-link-catalog-v2.json';
+export const DECK_BINARY_MODULE = 'deck-link-binary.mjs';
 let dictionaryPromise;
 
 // The order in this catalog is part of the link format. Freeze the file after publication.
@@ -27,20 +30,30 @@ function decode64(encoded) {
   return Uint8Array.from(atob(encoded.replaceAll('-', '+').replaceAll('_', '/')), char => char.charCodeAt(0));
 }
 
+async function deflate(bytes) {
+  const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
 export async function encodePayload(data) {
   const bytes = new TextEncoder().encode(JSON.stringify(data));
   if (bytes.length > MAX_TEXT) throw Error('large');
-  const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'));
-  const payload = encode64(new Uint8Array(await new Response(stream).arrayBuffer()));
+  const payload = encode64(await deflate(bytes));
   if (payload.length > MAX_LINK_PAYLOAD) throw Error('large');
   return payload;
 }
 
-export async function decodePayload(payload) {
-  if (typeof payload !== 'string' || !/^[A-Za-z0-9_-]+$/.test(payload) || payload.length > MAX_LINK_PAYLOAD) {
-    throw Error('invalid');
-  }
-  const reader = new Blob([decode64(payload)]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
+export async function encodeBinaryPayload(compact) {
+  const bytes = writeDeckBinary(compact);
+  if (bytes.length > MAX_TEXT) throw Error('large');
+  const compressed = await deflate(bytes);
+  const payload = compressed.length < bytes.length ? 'Z3'+encode64(compressed) : 'B3'+encode64(bytes);
+  if (payload.length > MAX_LINK_PAYLOAD) throw Error('large');
+  return payload;
+}
+
+async function inflate(bytes) {
+  const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
   const chunks = [];
   let total = 0;
   try {
@@ -54,7 +67,19 @@ export async function decodePayload(payload) {
   } finally {
     await reader.cancel().catch(() => {});
   }
-  return JSON.parse(await new Blob(chunks).text());
+  return new Blob(chunks);
+}
+
+export async function decodePayload(payload) {
+  if (typeof payload !== 'string' || !/^[A-Za-z0-9_-]+$/.test(payload) || payload.length > MAX_LINK_PAYLOAD) {
+    throw Error('invalid');
+  }
+  if (payload.startsWith('B3')) return readDeckBinary(decode64(payload.slice(2)));
+  if (payload.startsWith('Z3')) {
+    const expanded = await inflate(decode64(payload.slice(2)));
+    return readDeckBinary(new Uint8Array(await expanded.arrayBuffer()));
+  }
+  return JSON.parse(await (await inflate(decode64(payload))).text());
 }
 
 function imageToCode(imageId) {
@@ -101,7 +126,7 @@ export async function compactDeck({ by, deck }) {
 
 export async function expandDeck(data) {
   if (data?.v === 1) return data;
-  if (data?.v !== 2 || !Array.isArray(data.c) || !data.c.length || data.c.length > 1000
+  if (![2,3].includes(data?.v) || !Array.isArray(data.c) || !data.c.length || data.c.length > 1000
       || !Array.isArray(data.m) || data.m.length > 2
       || data.m.some(index => !Number.isInteger(index) || index < 0 || index >= data.c.length)) throw Error('invalid');
   const dictionaryData = await dictionary();

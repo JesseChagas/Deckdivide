@@ -1,4 +1,5 @@
 import { cardPreviews } from './card-preview.mjs';
+import { decodePayload, encodePayload, expandDeck } from './deck-link-codec.mjs';
 
 const english = document.documentElement.lang.startsWith('en');
 const messages = {
@@ -18,8 +19,7 @@ const messages = {
   'Imagem indisponível no Scryfall.': 'Image unavailable on Scryfall.',
   'Comandantes': 'Commanders',
   'Livre (sem validação)': 'Freeform (no validation)',
-  'estimativa': 'estimate',
-  'estimativa parcial': 'partial estimate'
+  'estimativa': 'estimate'
 };
 const t = text => english ? messages[text] || text : text;
 const $ = id => document.getElementById(id);
@@ -27,14 +27,16 @@ const previews = cardPreviews({ translate: t });
 let current, previewRequest = 0;
 
 function renderSummary(deck) {
-  const parts = [deck.cards.reduce((sum, card) => sum + card.quantity, 0) + t(' cartas')];
+  const total = deck.cards.reduce((sum, card) => sum + card.quantity, 0);
+  const commanders = deck.cards.filter(card => card.commander === true).slice(0, 2).map(card => card.name);
+  const parts = [total + t(' cartas')];
   if (typeof deck.format === 'string' && deck.format.length <= 60) parts.push(t(deck.format));
   const bracket = deck.bracket;
-  if (deck.format === 'Commander' && Number.isInteger(bracket?.level) && bracket.level >= 1 && bracket.level <= 5) {
-    parts.push(`Bracket ${bracket.level} (${t(bracket.partial === true ? 'estimativa parcial' : 'estimativa')})`);
+  if (deck.format === 'Commander' && total === 100 && commanders.length && bracket?.partial !== true
+      && Number.isInteger(bracket?.level) && bracket.level >= 1 && bracket.level <= 5) {
+    parts.push(`Bracket ${bracket.level} (${t('estimativa')})`);
   }
   $('received-count').textContent = parts.join(' • ');
-  const commanders = deck.cards.filter(card => card.commander === true).slice(0, 2).map(card => card.name);
   if (commanders.length) {
     const row = document.createElement('span');
     row.className = 'received-commanders';
@@ -44,23 +46,8 @@ function renderSummary(deck) {
 }
 
 async function decode(payload) {
-  if (!/^[a-zA-Z0-9_-]{1,119980}$/.test(payload)) throw Error('invalid');
-  const bytes = Uint8Array.from(atob(payload.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0));
-  const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
-  const chunks = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.length;
-      if (total > 200000) throw Error('invalid');
-      chunks.push(value);
-    }
-  } finally {
-    await reader.cancel().catch(() => {});
-  }
-  const data = JSON.parse(await new Blob(chunks).text());
+  const raw = await decodePayload(payload);
+  const data = await expandDeck(raw);
   const { v, by, deck } = data;
   if (v !== 1 || typeof by !== 'string' || by.length > 120 || typeof deck?.name !== 'string'
       || !deck.name.trim() || deck.name.length > 120 || !Array.isArray(deck.cards)
@@ -72,7 +59,15 @@ async function decode(payload) {
       throw Error('invalid');
     }
   }
-  return data;
+  return { ...data, appPayload: raw.v === 2 ? await legacyPayload(data, payload) : payload };
+}
+
+async function legacyPayload(data, fallback) {
+  // The Android deep link also works on versions that predate the compact URL.
+  const cards = data.deck.cards.map(({ name, quantity, ...optional }) => ({
+    name, quantity, ...Object.fromEntries(Object.entries(optional).filter(([, value]) => value))
+  }));
+  return encodePayload({ ...data, deck: { ...data.deck, cards } }).catch(() => fallback);
 }
 
 function renderCards(cards) {
@@ -107,7 +102,7 @@ async function show(payload, scroll) {
   for (const button of ['open-deck', 'copy-list', 'received-details']) $(button).hidden = true;
   for (const field of ['received-name', 'received-by', 'received-count']) $(field).textContent = '';
   try {
-    const { by, deck } = await decode(payload);
+    const { by, deck, appPayload } = await decode(payload);
     if (request !== previewRequest) return;
     current = deck;
     $('received-title').textContent = t('Deck compartilhado');
@@ -115,7 +110,7 @@ async function show(payload, scroll) {
     $('received-name').textContent = deck.name;
     renderSummary(deck);
     renderCards(deck.cards);
-    $('open-deck').href = 'deckdivide://shared#' + payload;
+    $('open-deck').href = 'deckdivide://shared#' + appPayload;
     for (const button of ['open-deck', 'copy-list', 'received-details']) $(button).hidden = false;
     $('received-status').textContent = '';
   } catch {

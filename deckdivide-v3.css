@@ -58,3 +58,22 @@
 .received-mana-chart{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;align-items:end;text-align:center}
 .received-mana-chart div{display:grid;justify-items:center;gap:3px}
 .received-mana-chart span{display:block;width:60%;border-radius:4px 4px 0 0;background:#59b992}
+
+.deck-compare{max-width:900px;padding-block:32px 40px}
+.deck-compare:focus-within{scroll-margin-top:16px}
+.deck-compare h2{font-size:clamp(1.8rem,4vw,2.6rem)}
+.compare-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.compare-columns>div,.compare-columns>section,.deck-compare details{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.compare-columns textarea{display:block;margin-bottom:0}
+.deck-compare textarea{min-height:120px;overflow-wrap:anywhere}
+.deck-compare form{margin-bottom:20px}
+.deck-compare h3{overflow-wrap:anywhere;margin-bottom:12px}
+.deck-compare ul{list-style:none;margin:0;padding:0}
+.deck-compare li{display:grid;grid-template-columns:minmax(2ch,auto) minmax(0,1fr);gap:10px;align-items:baseline;padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.deck-compare li small{display:block;color:var(--muted)}
+.compare-add strong{color:var(--accent)}
+.compare-remove strong{color:#ffc398}
+.deck-compare details{margin-top:12px}
+.deck-compare summary{margin-bottom:12px}
+.compare-status:empty{display:none}
+@media(max-width:600px){.compare-columns{grid-template-columns:minmax(0,1fr)}}

@@ -1,6 +1,7 @@
 import {readSharedSummary,showSharedAvatar} from './shared-summary.mjs';
 import { cardPreviews } from './card-preview.mjs';
 import { decodePayload, encodePayload, expandDeck } from './deck-link-codec.mjs';
+import { mountDeckComparison } from './deck-compare.mjs';
 
 const english = document.documentElement.lang.startsWith('en');
 const messages = {
@@ -54,6 +55,17 @@ const t = text => english ? messages[text] || text : text;
 const $ = id => document.getElementById(id);
 const previews = cardPreviews({ translate: t });
 let current, previewRequest = 0;
+const compareHost=document.createElement('section');
+compareHost.id='comparar';
+compareHost.className='shell deck-compare';
+compareHost.hidden=true;
+$('received').after(compareHost);
+const openComparison=mountDeckComparison(compareHost);
+const compareShared=document.createElement('button');
+compareShared.type='button';
+compareShared.hidden=true;
+compareShared.textContent=english?'Compare this deck':'Comparar este deck';
+$('copy-list').after(compareShared);
 
 function element(tag,text) {
   const node=document.createElement(tag);
@@ -210,6 +222,7 @@ async function show(payload, scroll) {
   const request = ++previewRequest;
   previews.hide();
   current = null;
+  compareShared.hidden = true;
   $('received').hidden = false;
   $('received-status').textContent = t('Preparando a prévia…');
   for (const button of ['open-deck','copy-list','received-details','show-statistics','received-statistics','received-bracket','received-author']) $(button).hidden=true;
@@ -219,6 +232,8 @@ async function show(payload, scroll) {
     const { by, photo, deck, appPayload } = await decode(payload);
     if (request !== previewRequest) return;
     current = deck;
+    compareShared.hidden = false;
+    compareShared.onclick=()=>openComparison(payload);
     $('received-title').textContent = t('Deck compartilhado');
     $('received-by').textContent = t('Compartilhado por ') + (by || t('Visitante'));
     showSharedAvatar($('received-avatar'),photo,by||t('Visitante'));
@@ -259,6 +274,7 @@ $('copy-list').onclick = async () => {
 function viewHash(scroll) {
   const hash = location.hash;
   if (hash.startsWith('#deck=')) show(hash.slice(6), scroll);
+  else if(hash==='#comparar')openComparison();
 }
 window.addEventListener('hashchange', () => viewHash(true));
 viewHash(false);

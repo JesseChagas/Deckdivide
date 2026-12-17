@@ -93,7 +93,7 @@ function imageFromCode(encoded) {
   return Array.from(decode64(encoded), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-export async function compactDeck({ by, deck }) {
+export async function compactDeck({ by, photo, deck }) {
   const { cards, sets } = await dictionary();
   const names = new Map(cards.map((name, index) => [name, index]));
   const editions = new Map(sets.map(([code], index) => [code, index]));
@@ -121,7 +121,8 @@ export async function compactDeck({ by, deck }) {
     }
     return row;
   });
-  return { v: 2, a: by, n: deck.name, f: deck.format, b: deck.bracket?.level, m: commanders, c: rows };
+  return {v:2,a:by,n:deck.name,f:deck.format,b:deck.bracket?.level,m:commanders,c:rows,
+    ...(photo?{p:photo}:{}),...(deck.summary?{s:deck.summary}:{})};
 }
 
 export async function expandDeck(data) {
@@ -147,8 +148,8 @@ export async function expandDeck(data) {
     };
   });
   return {
-    v: 1, by: data.a, deck: {
-      name: data.n, format: data.f, cards,
+    v: 1, by: data.a, ...(data.p ? {photo:data.p} : {}), deck: {
+      name: data.n, format: data.f, cards, ...(data.s ? {summary:data.s} : {}),
       bracket: data.b === undefined ? undefined : { level: data.b, partial: false }
     }
   };

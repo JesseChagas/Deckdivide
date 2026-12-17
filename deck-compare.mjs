@@ -42,7 +42,8 @@ function fromText(value,name,format){
  if(!cards.length||cards.length>1000||cards.filter(card=>card.commander).length>2){
   throw Error(t('Use de 1 a 1.000 linhas de cartas e até dois comandantes.','Enter 1 to 1,000 card lines and up to two commanders.'));
  }
- return {name,format:format||(cards.some(card=>card.commander)?'Commander':'Livre (sem validação)'),cards};
+ const commanderFormat=cards.some(card=>card.commander)&&(!format||format==='Livre (sem validação)');
+ return {name,format:commanderFormat?'Commander':format||'Livre (sem validação)',cards};
 }
 
 async function readDeck(value,name){
@@ -104,7 +105,7 @@ export function mountDeckComparison(host){
   area.required=true;
   area.maxLength=150000;
   area.rows=6;
-  area.placeholder=t('1 Sol Ring\n8 Mountain','1 Sol Ring\n8 Mountain');
+  area.placeholder='1 Sol Ring\n8 Mountain';
   panel.append(labelEl,area);
   fields.append(panel);
   return area;
@@ -205,6 +206,12 @@ export function mountDeckComparison(host){
   draftActions.append(
    button(t('Copiar lista','Copy list'),()=>edited(deck=>copy(listText(deck.cards,false),feedback))),
    button(t('Abrir rascunho no Deckdivide','Open draft in Deckdivide'),()=>edited(async deck=>{
+    const identity=card=>[card.name,card.edition,card.language,card.condition].map(text=>normalize(text||'')).join('|');
+    const originalPrintings=new Map(reference.cards.map(card=>[identity(card),card]));
+    deck.cards=deck.cards.map(card=>{
+     const printing=originalPrintings.get(identity(card));
+     return printing?{code:printing.code,imageId:printing.imageId,...card}:card;
+    });
     const payload=await encodePayload({v:1,by:'',deck});
     location.href='deckdivide://shared#'+payload;
    }))
